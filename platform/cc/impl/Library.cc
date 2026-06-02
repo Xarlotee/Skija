@@ -1,4 +1,5 @@
 #include <jni.h>
+#include "SkGraphics.h"
 #include "../interop.hh"
 #include "../shaper/interop.hh"
 #include "../skottie/interop.hh"
@@ -16,6 +17,7 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved) {
 extern "C" JNIEXPORT void JNICALL Java_io_github_humbleui_skija_impl_Library__1nAfterLoad
   (JNIEnv* env, jclass jclass) {
     env->EnsureLocalCapacity(64);
+    SkGraphics::Init();
     java::onLoad(env);
     types::onLoad(env);
     java::lang::Throwable::exceptionThrown(env);
