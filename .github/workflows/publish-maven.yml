@@ -1,0 +1,52 @@
+name: publish-maven
+
+# Publishes maven artifacts attached to a GitHub release of THIS repo into the
+# repo's GitHub Packages maven registry (maven.pkg.github.com/<owner>/<repo>).
+# Expected release assets per artifact: <name>-<version>.pom + matching .jar
+# (+ optional -sources.jar). Coordinates are taken from the pom.
+# Used for locally built variant artifacts (e.g. skija-linux-x64:<ver>-clang)
+# that must be resolvable by CI builds.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag whose assets to publish"
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "${{ inputs.tag }}" --repo "${{ github.repository }}" --dir assets
+      - name: Deploy each pom+jar to GitHub Packages
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.m2
+          printf '%s\n' '<settings><servers><server><id>github</id><username>${env.GITHUB_ACTOR}</username><password>${env.GITHUB_TOKEN}</password></server></servers></settings>' > ~/.m2/settings.xml
+          shopt -s nullglob
+          for pom in assets/*.pom; do
+            base="${pom%.pom}"
+            jar="$base.jar"
+            [ -f "$jar" ] || { echo "skip $pom (no jar)"; continue; }
+            extra=""
+            [ -f "$base-sources.jar" ] && extra="-Dsources=$base-sources.jar"
+            mvn -B deploy:deploy-file \
+              -Durl="https://maven.pkg.github.com/${{ github.repository }}" \
+              -DrepositoryId=github -DpomFile="$pom" -Dfile="$jar" $extra
+            echo "deployed: $(basename "$base")"
+          done
