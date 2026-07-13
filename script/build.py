@@ -40,6 +40,9 @@ def main():
 
   if build_utils.system == 'macos':
     cmake_args += ['-DCMAKE_OSX_ARCHITECTURES=' + {'x64': 'x86_64', 'arm64': 'arm64'}[build_utils.arch]]
+  elif (build_utils.system == 'linux') and (build_utils.arch == build_utils.native_arch):
+    # Build the JNI with clang to match the clang-built Skia (see README); GCC is ~7x slower on raster
+    cmake_args += ['-DCMAKE_C_COMPILER=clang', '-DCMAKE_CXX_COMPILER=clang++']
 
   cmake_args += [os.path.abspath('.')]
 
